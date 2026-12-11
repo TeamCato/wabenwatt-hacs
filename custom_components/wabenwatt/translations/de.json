@@ -161,6 +161,30 @@
       },
       "reported_grid_power": {
         "name": "Gemeldete Netzleistung"
+      },
+      "hex_power": {
+        "name": "Wabe Leistung"
+      },
+      "hex_plants": {
+        "name": "Wabe Anlagen"
+      },
+      "hex_energy_today": {
+        "name": "Wabe heute"
+      },
+      "region_power": {
+        "name": "Region Leistung"
+      },
+      "country_power": {
+        "name": "Land Leistung"
+      },
+      "country_energy_today": {
+        "name": "Land heute"
+      },
+      "platform_power": {
+        "name": "Plattform Leistung"
+      },
+      "neighbourhood_rank": {
+        "name": "Rang Nachbarschaft"
       }
     }
   }

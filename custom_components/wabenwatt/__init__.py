@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
+from .context import WabenwattContextCoordinator, owns_site_context
 from .coordinator import (
     STATUS_OK,
     ReporterState,
@@ -15,7 +18,17 @@ from .coordinator import (
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 
-type WabenwattConfigEntry = ConfigEntry[WabenwattCoordinator]
+
+@dataclass
+class WabenwattRuntime:
+    """What one entry runs: the reporter, and the site's hex figures if this
+    entry carries them (context.owns_site_context)."""
+
+    reporter: WabenwattCoordinator
+    context: WabenwattContextCoordinator | None
+
+
+type WabenwattConfigEntry = ConfigEntry[WabenwattRuntime]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WabenwattConfigEntry) -> bool:
@@ -33,7 +46,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WabenwattConfigEntry) ->
         )
     else:
         await coordinator.async_config_entry_first_refresh()
-    entry.runtime_data = coordinator
+    context: WabenwattContextCoordinator | None = None
+    if owns_site_context(hass, entry):
+        context = WabenwattContextCoordinator(hass, entry)
+        # Not first_refresh: an outage of the lookup must not fail the entry,
+        # it only leaves the hex entities unavailable until the next poll.
+        await context.async_refresh()
+    entry.runtime_data = WabenwattRuntime(reporter=coordinator, context=context)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
