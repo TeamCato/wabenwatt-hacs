@@ -11,7 +11,7 @@ DOMAIN: Final = "wabenwatt"
 # is installed out there. Home Assistant's own User-Agent stays untouched — it
 # carries the HA core version, which is a different and equally useful number.
 # Kept in step with manifest.json by test_client_marker.py.
-INTEGRATION_VERSION: Final = "0.6.1"
+INTEGRATION_VERSION: Final = "0.7.0"
 CLIENT_HEADER: Final = "X-Wabenwatt-Client"
 CLIENT_MARKER: Final = f"wabenwatt-homeassistant/{INTEGRATION_VERSION}"
 
@@ -21,6 +21,11 @@ REPORT_URL: Final = "https://reports.wabenwatt.de/v1"
 # host is the path that scales with the fleet and may move, a one-off setup
 # lookup does not belong there.
 WHOAMI_URL: Final = "https://api.wabenwatt.de/api/v1/report/whoami"
+# Hex, region, country and platform figures for the device's site
+# (wabenwatt docs/10-integrations.md, "Wabendaten in Home Assistant").
+CONTEXT_URL: Final = "https://api.wabenwatt.de/api/v1/report/context"
+CONTEXT_INTERVAL: Final = timedelta(minutes=5)
+HEX_PAGE_URL: Final = "https://wabenwatt.de/hex/{h3}"
 PLANT_PAGE_URL: Final = "https://wabenwatt.de/app/plants/{plant_id}"
 BATTERY_PAGE_URL: Final = "https://wabenwatt.de/app/batteries/{battery_id}"
 METER_PAGE_URL: Final = "https://wabenwatt.de/app/meters/{meter_id}"

@@ -161,6 +161,30 @@
       },
       "reported_grid_power": {
         "name": "Reported grid power"
+      },
+      "hex_power": {
+        "name": "Wabe power"
+      },
+      "hex_plants": {
+        "name": "Wabe plants"
+      },
+      "hex_energy_today": {
+        "name": "Wabe energy today"
+      },
+      "region_power": {
+        "name": "Region power"
+      },
+      "country_power": {
+        "name": "Country power"
+      },
+      "country_energy_today": {
+        "name": "Country energy today"
+      },
+      "platform_power": {
+        "name": "Platform power"
+      },
+      "neighbourhood_rank": {
+        "name": "Neighbourhood rank"
       }
     }
   }
