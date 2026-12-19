@@ -5,10 +5,10 @@
     "@nikdom"
   ],
   "config_flow": true,
-  "documentation": "https://github.com/TeamCato/wabenwatt-hacs",
+  "documentation": "https://github.com/TeamCato/wabenwatt-homeassistant",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/TeamCato/wabenwatt-hacs/issues",
+  "issue_tracker": "https://github.com/TeamCato/wabenwatt-homeassistant/issues",
   "requirements": [],
-  "version": "0.6.1"
+  "version": "0.6.2"
 }
