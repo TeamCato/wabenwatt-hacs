@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
+import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -15,6 +16,11 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.wabenwatt.api import InvalidTokenError, RateLimitedError
 from custom_components.wabenwatt.const import DOMAIN
+
+
+@pytest.fixture(autouse=True)
+def _whoami_answers(mock_whoami: AsyncMock) -> None:
+    """These entries have no site id, so setup looks it up; PLANT names none."""
 
 
 async def _tick(hass: HomeAssistant) -> None:

@@ -8,7 +8,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .context import WabenwattContextCoordinator, owns_site_context
+from .context import (
+    WabenwattContextCoordinator,
+    async_ensure_site_ids,
+    owns_site_context,
+)
 from .coordinator import (
     STATUS_OK,
     ReporterState,
@@ -46,6 +50,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WabenwattConfigEntry) ->
         )
     else:
         await coordinator.async_config_entry_first_refresh()
+    await async_ensure_site_ids(hass)
     context: WabenwattContextCoordinator | None = None
     if owns_site_context(hass, entry):
         context = WabenwattContextCoordinator(hass, entry)
