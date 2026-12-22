@@ -217,6 +217,8 @@ async def test_hex_figures_get_an_entry_of_their_own(
         "country_power",
         "country_energy_today",
         "platform_power",
+        "platform_plants",
+        "platform_energy_today",
         "neighbourhood_rank",
     }
     assert hass.states.get(by_key["hex_power"]).state == "5200.0"
@@ -259,7 +261,7 @@ async def test_devices_of_0_7_1_are_replaced_by_one(
     await _start(hass)
 
     assert len(_hex_devices(hass)) == 1
-    assert len(_hex_entities(hass)) == 8
+    assert len(_hex_entities(hass)) == 10
     assert {e.config_entry_id for e in _hex_entities(hass)} == {_hub(hass).entry_id}
     # One hub besides the four, and the reporting devices stay.
     assert len(hass.config_entries.async_entries(DOMAIN)) == 5
@@ -278,7 +280,7 @@ async def test_different_hexes_share_the_entry_not_the_device(
     _plant_entry(hass, "b", site_id="site-b")
     await _start(hass)
     assert len(_hex_devices(hass)) == 2
-    assert len(_hex_entities(hass)) == 16
+    assert len(_hex_entities(hass)) == 20
     assert {e.config_entry_id for e in _hex_entities(hass)} == {_hub(hass).entry_id}
 
 
@@ -359,7 +361,7 @@ async def test_deleted_hub_stays_deleted_until_added_again(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert len(_hex_entities(hass)) == 8
+    assert len(_hex_entities(hass)) == 10
 
 
 @pytest.mark.usefixtures("pv_states")
@@ -389,7 +391,7 @@ async def test_offline_start_keeps_the_known_hexes(
     await _start(hass)
     assert len(_hex_devices(hass)) == 1
     states = [hass.states.get(e.entity_id) for e in _hex_entities(hass)]
-    assert len(states) == 8
+    assert len(states) == 10
     assert all(s.state == STATE_UNAVAILABLE for s in states)
 
 
@@ -413,7 +415,7 @@ async def test_first_start_offline_reports_and_asks_again(
         hass, dt_util.utcnow() + CONTEXT_INTERVAL + timedelta(seconds=5)
     )
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert len(_hex_entities(hass)) == 8
+    assert len(_hex_entities(hass)) == 10
 
 
 @pytest.mark.usefixtures("pv_states", "mock_report")
@@ -427,7 +429,7 @@ async def test_disabled_device_keeps_its_hex(
     )
     assert await hass.config_entries.async_reload(_hub(hass).entry_id)
     await hass.async_block_till_done()
-    assert len(_hex_entities(hass)) == 8
+    assert len(_hex_entities(hass)) == 10
 
 
 @pytest.mark.usefixtures("pv_states", "mock_report")

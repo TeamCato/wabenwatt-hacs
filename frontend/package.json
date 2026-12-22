@@ -1,0 +1,16 @@
+{
+  "name": "wabenwatt-cards",
+  "private": true,
+  "type": "module",
+  "description": "Dashboard cards shipped with the Home Assistant integration",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "node --test 'src/*.test.ts'",
+    "build": "esbuild src/index.ts --bundle --minify --format=esm --target=es2021 --charset=utf8 --outfile=../custom_components/wabenwatt/frontend/wabenwatt-cards.js"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}
