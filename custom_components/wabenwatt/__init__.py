@@ -8,8 +8,10 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_HEX, CONF_SITE_ID
+from .const import CONF_HEX, CONF_SITE_ID, DOMAIN
 from .coordinator import (
     STATUS_OK,
     ReporterState,
@@ -25,9 +27,20 @@ from .hub import (
 )
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 # A device entry runs a reporter, the hub entry one coordinator per hex.
 type WabenwattConfigEntry = ConfigEntry[WabenwattCoordinator | HubRuntime]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the dashboard cards once, if this installation has a UI."""
+    if "frontend" in hass.config.components:
+        # Imported here: the module needs the frontend's own packages.
+        from .cards import async_register_cards
+
+        await async_register_cards(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WabenwattConfigEntry) -> bool:

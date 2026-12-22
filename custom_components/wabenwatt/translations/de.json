@@ -184,6 +184,12 @@
       "platform_power": {
         "name": "Plattform Leistung"
       },
+      "platform_plants": {
+        "name": "Plattform Anlagen"
+      },
+      "platform_energy_today": {
+        "name": "Plattform heute"
+      },
       "neighbourhood_rank": {
         "name": "Rang Nachbarschaft"
       }

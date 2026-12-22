@@ -243,6 +243,18 @@ CONTEXT_SENSORS: tuple[WabenwattContextSensorDescription, ...] = (
         **_POWER,
     ),
     WabenwattContextSensorDescription(
+        key="platform_plants",
+        translation_key="platform_plants",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda c: c.platform.active_plants,
+    ),
+    WabenwattContextSensorDescription(
+        key="platform_energy_today",
+        translation_key="platform_energy_today",
+        value_fn=lambda c: c.platform.energy_today_wh,
+        **_ENERGY_TODAY,
+    ),
+    WabenwattContextSensorDescription(
         key="neighbourhood_rank",
         translation_key="neighbourhood_rank",
         value_fn=lambda c: c.neighbourhood.rank if c.neighbourhood else None,
