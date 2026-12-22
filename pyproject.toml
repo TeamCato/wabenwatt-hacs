@@ -1,5 +1,5 @@
 [project]
-name = "wabenwatt-hacs"
+name = "wabenwatt-homeassistant"
 version = "0.7.0"
 description = "Home Assistant integration that reports the live power of a PV plant, a home battery and a grid meter to wabenwatt.de"
 requires-python = ">=3.13"
