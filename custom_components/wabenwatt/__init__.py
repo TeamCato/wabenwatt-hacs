@@ -1,42 +1,42 @@
-"""The Wabenwatt integration: reports a plant's live power to wabenwatt.de."""
+"""The Wabenwatt integration: reports devices to wabenwatt.de and shows the
+hexes they lie in."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .context import (
-    WabenwattContextCoordinator,
-    async_ensure_site_ids,
-    owns_site_context,
-)
+from .const import CONF_HEX, CONF_SITE_ID
 from .coordinator import (
     STATUS_OK,
     ReporterState,
     WabenwattCoordinator,
     pop_pending_report,
 )
+from .hub import (
+    HubRuntime,
+    async_entry_removed,
+    async_setup_hub,
+    async_track_place,
+    is_hub,
+)
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 
-
-@dataclass
-class WabenwattRuntime:
-    """What one entry runs: the reporter, and the site's hex figures if this
-    entry carries them (context.owns_site_context)."""
-
-    reporter: WabenwattCoordinator
-    context: WabenwattContextCoordinator | None
-
-
-type WabenwattConfigEntry = ConfigEntry[WabenwattRuntime]
+# A device entry runs a reporter, the hub entry one coordinator per hex.
+type WabenwattConfigEntry = ConfigEntry[WabenwattCoordinator | HubRuntime]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WabenwattConfigEntry) -> bool:
-    """Start reporting for one plant."""
+    """Start reporting for one device, or showing the hexes."""
+    if is_hub(entry):
+        entry.runtime_data = await async_setup_hub(hass, entry)
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        return True
+
     coordinator = WabenwattCoordinator(hass, entry)
     # The config/options flow just validated the token and sensors with a
     # real report of its own; reuse it instead of sending a second one
@@ -50,25 +50,37 @@ async def async_setup_entry(hass: HomeAssistant, entry: WabenwattConfigEntry) ->
         )
     else:
         await coordinator.async_config_entry_first_refresh()
-    await async_ensure_site_ids(hass)
-    context: WabenwattContextCoordinator | None = None
-    if owns_site_context(hass, entry):
-        context = WabenwattContextCoordinator(hass, entry)
-        # Not first_refresh: an outage of the lookup must not fail the entry,
-        # it only leaves the hex entities unavailable until the next poll.
-        await context.async_refresh()
-    entry.runtime_data = WabenwattRuntime(reporter=coordinator, context=context)
+    entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    _reload_on_changes(entry)
+    await async_track_place(hass, entry)
     return True
 
 
-async def _async_options_updated(
-    hass: HomeAssistant, entry: WabenwattConfigEntry
-) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
+def _reload_on_changes(entry: WabenwattConfigEntry) -> None:
+    """Reload when the user changed something. The place is looked up by the
+    integration itself; a reload for it would only cost an extra report."""
+
+    def relevant() -> tuple[str, dict[str, Any], dict[str, Any]]:
+        data = {
+            k: v for k, v in entry.data.items() if k not in (CONF_SITE_ID, CONF_HEX)
+        }
+        return entry.title, data, dict(entry.options)
+
+    loaded_with = relevant()
+
+    async def updated(hass: HomeAssistant, _entry: ConfigEntry) -> None:
+        if relevant() != loaded_with:
+            await hass.config_entries.async_reload(entry.entry_id)
+
+    entry.async_on_unload(entry.add_update_listener(updated))
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: WabenwattConfigEntry) -> bool:
-    """Stop reporting for one plant."""
+    """Stop one entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: WabenwattConfigEntry) -> None:
+    """Keep the hexes in line with the devices that are left."""
+    await async_entry_removed(hass, entry)

@@ -52,11 +52,14 @@ from .const import (
     DEVICE_ID_CONF_BY_TYPE,
     DOMAIN,
     SOURCE_TYPE_BATTERY,
+    SOURCE_TYPE_HEX,
     SOURCE_TYPE_METER,
     SOURCE_TYPE_PV,
     SOURCE_TYPES,
 )
 from .coordinator import DeviceReading, read_device, send_reading, stash_first_report
+from .hub import async_allow_hub, hub_entry, is_hub
+from .places import known_places
 from .readings import (
     SensorNotPercentError,
     SensorNotPowerError,
@@ -304,10 +307,26 @@ class WabenwattConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choose the device type; skipped while there is only one."""
-        if len(SOURCE_TYPES) == 1:
-            return await self.async_step_pv()
-        return self.async_show_menu(step_id="user", menu_options=list(SOURCE_TYPES))
+        """Choose the device type; the hexes only after they were deleted."""
+        options = list(SOURCE_TYPES)
+        if hub_entry(self.hass) is None and known_places(self.hass):
+            options.append(SOURCE_TYPE_HEX)
+        return self.async_show_menu(step_id="user", menu_options=options)
+
+    async def async_step_hex(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Bring back the hexes after the user had deleted them."""
+        await async_allow_hub(self.hass)
+        return await self.async_step_import({})
+
+    async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
+        """Create the hub entry; started by the integration (hub.py)."""
+        await self.async_set_unique_id(SOURCE_TYPE_HEX)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title="Wabe", data={CONF_SOURCE_TYPE: SOURCE_TYPE_HEX}
+        )
 
     async def async_step_pv(
         self, user_input: dict[str, Any] | None = None
@@ -421,6 +440,12 @@ class WabenwattConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> WabenwattOptionsFlow:
         return WabenwattOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
+        """The hexes have nothing to configure."""
+        return not is_hub(config_entry)
 
 
 class WabenwattOptionsFlow(OptionsFlow):

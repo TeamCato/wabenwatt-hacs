@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
 from dataclasses import replace
 from datetime import timedelta
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
@@ -20,6 +21,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
+from custom_components.wabenwatt.api import CannotConnectError
 from custom_components.wabenwatt.const import (
     CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_IMPORT_SENSOR,
@@ -49,6 +51,17 @@ SINGLE_INPUT: dict[str, Any] = {
 @pytest.fixture(autouse=True)
 def _whoami_answers_meter(mock_whoami: AsyncMock) -> None:
     mock_whoami.return_value = METER
+
+
+@pytest.fixture(autouse=True)
+def _no_context() -> Generator[None]:
+    """METER has a site; its hex figures are test_context.py's subject."""
+    with patch(
+        "custom_components.wabenwatt.api.WabenwattClient.context",
+        new_callable=AsyncMock,
+        side_effect=CannotConnectError("down"),
+    ):
+        yield
 
 
 async def _start_meter_flow(hass: HomeAssistant) -> config_entries.ConfigFlowResult:

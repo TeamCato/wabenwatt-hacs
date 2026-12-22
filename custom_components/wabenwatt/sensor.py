@@ -37,6 +37,7 @@ from .const import (
 )
 from .context import WabenwattContextCoordinator
 from .coordinator import STATUSES, ReporterState, WabenwattCoordinator
+from .hub import hex_identifier
 from .readings import BatteryReading, MeterReading, PlantReading
 
 _PAGE_URL_BY_TYPE: dict[str, str] = {
@@ -255,19 +256,20 @@ async def async_setup_entry(
     entry: WabenwattConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create the entities for one device, plus its site's figures if any."""
-    runtime = entry.runtime_data
-    coordinator = runtime.reporter
+    """Create the entities for one device, or for the hexes."""
+    coordinator = entry.runtime_data
+    if not isinstance(coordinator, WabenwattCoordinator):
+        async_add_entities(
+            WabenwattContextSensor(context, description)
+            for context in coordinator.values()
+            for description in CONTEXT_SENSORS
+        )
+        return
     async_add_entities(
         WabenwattSensor(coordinator, description)
         for description in SENSORS
         if _applies(description, coordinator)
     )
-    if runtime.context is not None:
-        async_add_entities(
-            WabenwattContextSensor(runtime.context, description)
-            for description in CONTEXT_SENSORS
-        )
 
 
 def _applies(
@@ -331,10 +333,10 @@ class WabenwattSensor(CoordinatorEntity[WabenwattCoordinator], SensorEntity):
 class WabenwattContextSensor(
     CoordinatorEntity[WabenwattContextCoordinator], SensorEntity
 ):
-    """One figure of the site's Wabe, region, country or the platform.
+    """One figure of a Wabe, its region, country or the platform.
 
-    Lives on its own device per site ("Wabe"), not on the reporting device:
-    it describes the neighbourhood, not the plant, battery or meter.
+    Lives on its own device per hex in the hub entry, not on a reporting
+    device: it describes the neighbourhood, not the plant, battery or meter.
     """
 
     entity_description: WabenwattContextSensorDescription
@@ -347,13 +349,12 @@ class WabenwattContextSensor(
     ) -> None:
         super().__init__(coordinator)
         self.entity_description = description
-        site_id = coordinator.site_id
-        # Keyed by site, not entry: one set of hex entities per household.
-        self._attr_unique_id = f"site_{site_id}_{description.key}"
+        identifier = hex_identifier(coordinator.place)
+        self._attr_unique_id = f"{identifier[1]}_{description.key}"
         data = coordinator.data
         hex_cell = data.hex if data else None
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"site_{site_id}")},
+            identifiers={identifier},
             name=f"Wabe {hex_cell.name}"
             if hex_cell and hex_cell.name
             else "Wabenwatt Wabe",
