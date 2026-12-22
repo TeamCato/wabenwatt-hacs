@@ -6,7 +6,8 @@
         "menu_options": {
           "pv": "PV-Anlage",
           "battery": "Hausspeicher",
-          "meter": "Zähler (Netzanschluss)"
+          "meter": "Zähler (Netzanschluss)",
+          "hex": "Wabe meiner Geräte"
         }
       },
       "pv": {

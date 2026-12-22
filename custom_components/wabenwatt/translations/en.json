@@ -6,7 +6,8 @@
         "menu_options": {
           "pv": "PV plant",
           "battery": "Home storage",
-          "meter": "Grid meter"
+          "meter": "Grid meter",
+          "hex": "Hexagon of my devices"
         }
       },
       "pv": {

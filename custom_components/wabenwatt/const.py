@@ -11,7 +11,7 @@ DOMAIN: Final = "wabenwatt"
 # is installed out there. Home Assistant's own User-Agent stays untouched — it
 # carries the HA core version, which is a different and equally useful number.
 # Kept in step with manifest.json by test_client_marker.py.
-INTEGRATION_VERSION: Final = "0.7.1"
+INTEGRATION_VERSION: Final = "0.7.2"
 CLIENT_HEADER: Final = "X-Wabenwatt-Client"
 CLIENT_MARKER: Final = f"wabenwatt-homeassistant/{INTEGRATION_VERSION}"
 
@@ -42,6 +42,9 @@ CONF_METER_ID: Final = "meter_id"
 # The household the device belongs to. Stored for every type as soon as whoami
 # names it, so grouping the entries of one site later needs no migration.
 CONF_SITE_ID: Final = "site_id"
+# The hex the site lies in (None = not published), so the hex sensors appear
+# once per hex. Refreshed at every start, kept while the server is unreachable.
+CONF_HEX: Final = "hex"
 CONF_PV_SENSORS: Final = "pv_sensors"
 # Battery device (source type "battery"): EITHER one signed power sensor
 # (positive = discharging) with its sign option, OR two sensors for charge and
@@ -63,6 +66,9 @@ CONF_GRID_EXPORT_SENSOR: Final = "grid_export_sensor"
 SOURCE_TYPE_PV: Final = "pv"
 SOURCE_TYPE_BATTERY: Final = "battery"
 SOURCE_TYPE_METER: Final = "meter"
+# The one entry that shows the hexes. It reports nothing and has no token, so
+# it is not one of the SOURCE_TYPES below.
+SOURCE_TYPE_HEX: Final = "hex"
 # The type step of the config flow is skipped while there is exactly one type.
 # Every entry stores its type, so adding one never migrates existing entries.
 SOURCE_TYPES: Final[tuple[str, ...]] = (

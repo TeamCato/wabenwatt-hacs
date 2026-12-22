@@ -10,28 +10,35 @@ from homeassistant.const import CONF_API_TOKEN
 from homeassistant.core import HomeAssistant
 
 from . import WabenwattConfigEntry
+from .const import CONF_HEX
+from .coordinator import WabenwattCoordinator
 
-TO_REDACT = {CONF_API_TOKEN}
 # The site's cells locate the household to a few km; diagnostics get posted
 # in public issues.
+TO_REDACT = {CONF_API_TOKEN, CONF_HEX}
 CONTEXT_REDACT = {"h3"}
 
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: WabenwattConfigEntry
 ) -> dict[str, Any]:
-    """Return the entry configuration and the current reporter state."""
+    """Return the entry configuration and what it currently shows."""
     runtime = entry.runtime_data
-    coordinator = runtime.reporter
-    context = runtime.context
-    return {
+    result: dict[str, Any] = {
         "entry": {
             "title": entry.title,
             "data": async_redact_data(dict(entry.data), TO_REDACT),
             "options": dict(entry.options),
-        },
-        "state": asdict(coordinator.data) if coordinator.data else None,
-        "context": async_redact_data(asdict(context.data), CONTEXT_REDACT)
-        if context and context.data
-        else None,
+        }
     }
+    if isinstance(runtime, WabenwattCoordinator):
+        result["state"] = asdict(runtime.data) if runtime.data else None
+    else:
+        # A list: the keys would be the cells themselves.
+        result["hexes"] = [
+            async_redact_data(asdict(context.data), CONTEXT_REDACT)
+            if context.data
+            else None
+            for context in runtime.values()
+        ]
+    return result
