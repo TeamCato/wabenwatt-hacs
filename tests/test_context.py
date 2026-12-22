@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from dataclasses import replace
 from unittest.mock import AsyncMock, patch
 
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import CONF_API_TOKEN, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -34,7 +35,7 @@ from custom_components.wabenwatt.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 
-from .conftest import PLANT_ID, SITE_ID, TOKEN
+from .conftest import PLANT, PLANT_ID, SITE_ID, TOKEN
 
 CONTEXT = SiteContext(
     hex=CellFigures(
@@ -180,6 +181,63 @@ async def test_one_set_of_hex_sensors_per_site(
 
 
 @pytest.mark.usefixtures("pv_states", "mock_report")
+async def test_entries_from_before_sites_learn_their_site(
+    hass: HomeAssistant, mock_context: AsyncMock, mock_whoami: AsyncMock
+) -> None:
+    mock_whoami.return_value = replace(PLANT, site_id=SITE_ID)
+    entries = [_plant_entry(hass, token, site_id=None) for token in (TOKEN, "b", "c")]
+    assert await hass.config_entries.async_setup(entries[-1].entry_id)
+    await hass.async_block_till_done()
+
+    assert all(e.data[CONF_SITE_ID] == SITE_ID for e in entries)
+    assert all(e.state is ConfigEntryState.LOADED for e in entries)
+    assert mock_whoami.await_count == len(entries)
+    assert len(_hex_entities(hass)) == 8
+    assert {e.config_entry_id for e in _hex_entities(hass)} == {
+        min(e.entry_id for e in entries)
+    }
+
+
+@pytest.mark.usefixtures("pv_states")
+async def test_failed_site_lookup_leaves_reporting_alone(
+    hass: HomeAssistant,
+    mock_report: AsyncMock,
+    mock_context: AsyncMock,
+    mock_whoami: AsyncMock,
+) -> None:
+    mock_whoami.side_effect = CannotConnectError("down")
+    entry = _plant_entry(hass, TOKEN, site_id=None)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    mock_report.assert_called()
+    assert _hex_entities(hass) == []
+
+    # The next setup asks again.
+    mock_whoami.side_effect = None
+    mock_whoami.return_value = replace(PLANT, site_id=SITE_ID)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(_hex_entities(hass)) == 8
+
+
+@pytest.mark.usefixtures("pv_states", "mock_report")
+async def test_disabled_entry_does_not_own_the_hex_sensors(
+    hass: HomeAssistant, mock_context: AsyncMock
+) -> None:
+    entries = sorted(
+        (_plant_entry(hass, TOKEN), _plant_entry(hass, "other-token")),
+        key=lambda e: e.entry_id,
+    )
+    await hass.config_entries.async_set_disabled_by(
+        entries[0].entry_id, ConfigEntryDisabler.USER
+    )
+    # Disabling one entry already loads the integration with the other.
+    await hass.async_block_till_done()
+    assert entries[1].state is ConfigEntryState.LOADED
+    assert {e.config_entry_id for e in _hex_entities(hass)} == {entries[1].entry_id}
+
+
+@pytest.mark.usefixtures("pv_states", "mock_report", "mock_whoami")
 async def test_entry_without_site_gets_no_hex_sensors(
     hass: HomeAssistant, mock_context: AsyncMock
 ) -> None:

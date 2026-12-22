@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock
@@ -410,7 +411,10 @@ async def test_meter_device_links_to_its_page(
     mock_report_meter: AsyncMock,
     meter_states: None,
     meter_entry: MockConfigEntry,
+    mock_whoami: AsyncMock,
 ) -> None:
+    # Without a site there is only the meter's own device, no "Wabe".
+    mock_whoami.return_value = replace(METER, site_id=None)
     assert await hass.config_entries.async_setup(meter_entry.entry_id)
     await hass.async_block_till_done()
 
