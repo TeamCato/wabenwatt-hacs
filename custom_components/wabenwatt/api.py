@@ -10,6 +10,7 @@ import aiohttp
 from .const import (
     CLIENT_HEADER,
     CLIENT_MARKER,
+    CONTEXT_URL,
     DEVICE_TYPE_BY_API_VALUE,
     DEVICE_TYPE_SITE,
     REPORT_URL,
@@ -72,6 +73,102 @@ class DeviceInfo:
     site_id: str | None = None
 
 
+@dataclass(frozen=True)
+class CellFigures:
+    """The device's Wabe (res 6) or region (res 5) as the owner sees it."""
+
+    h3: str
+    name: str | None
+    plants: int
+    # None where the website shows the owner only a range.
+    power_w: float | None
+    # Only for the Wabe; None for regions and below the energy threshold.
+    energy_today_wh: float | None = None
+
+
+@dataclass(frozen=True)
+class Totals:
+    """Live sums of a country or of the whole platform."""
+
+    power_w: float
+    active_plants: int
+    energy_today_wh: float
+    code: str | None = None
+
+
+@dataclass(frozen=True)
+class Neighbourhood:
+    """Today's neighbourhood ranking; rank is None below min_participants."""
+
+    rank: int | None
+    participants: int
+    min_participants: int
+
+
+@dataclass(frozen=True)
+class SiteContext:
+    """GET /report/context. None means "nothing published", never zero."""
+
+    hex: CellFigures | None
+    region: CellFigures | None
+    country: Totals | None
+    platform: Totals
+    neighbourhood: Neighbourhood | None
+
+
+def _opt_number(value: Any) -> float | None:
+    return None if value is None else float(value)
+
+
+def _cell(body: Any) -> CellFigures | None:
+    if body is None:
+        return None
+    return CellFigures(
+        h3=str(body["h3"]),
+        name=None if body.get("name") is None else str(body["name"]),
+        plants=int(body["plants"]),
+        power_w=_opt_number(body.get("powerW")),
+        energy_today_wh=_opt_number(body.get("energyTodayWh")),
+    )
+
+
+def _totals(body: Any) -> Totals | None:
+    if body is None:
+        return None
+    return Totals(
+        power_w=float(body["powerW"]),
+        active_plants=int(body["activePlants"]),
+        energy_today_wh=float(body["energyTodayWh"]),
+        code=None if body.get("code") is None else str(body["code"]),
+    )
+
+
+def parse_context(body: Any) -> SiteContext:
+    """Read the context body; raises CannotConnectError on any other shape."""
+    if not isinstance(body, dict):
+        raise CannotConnectError("malformed context response")
+    try:
+        platform = _totals(body["platform"])
+        if platform is None:
+            raise CannotConnectError("malformed context response")
+        hood = body.get("neighbourhood")
+        return SiteContext(
+            hex=_cell(body.get("hex")),
+            region=_cell(body.get("region")),
+            country=_totals(body.get("country")),
+            platform=platform,
+            neighbourhood=None
+            if hood is None
+            else Neighbourhood(
+                rank=None if hood.get("rank") is None else int(hood["rank"]),
+                participants=int(hood["participants"]),
+                min_participants=int(hood["minParticipants"]),
+            ),
+        )
+    except (KeyError, TypeError, ValueError, AttributeError) as err:
+        raise CannotConnectError("malformed context response") from err
+
+
 class WabenwattClient:
     """Talks to the API on behalf of one device token."""
 
@@ -81,11 +178,13 @@ class WabenwattClient:
         token: str,
         url: str = REPORT_URL,
         whoami_url: str = WHOAMI_URL,
+        context_url: str = CONTEXT_URL,
     ) -> None:
         self._session = session
         self._token = token
         self._url = url
         self._whoami_url = whoami_url
+        self._context_url = context_url
 
     @property
     def _headers(self) -> dict[str, str]:
@@ -135,6 +234,15 @@ class WabenwattClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CannotConnectError(str(err) or type(err).__name__) from err
 
+    async def context(self) -> SiteContext:
+        """Wabe, region, country and platform figures for the device's site.
+
+        An API from before the endpoint answers 404, which surfaces as
+        CannotConnectError like any other outage.
+        """
+        body = await _get_json(self._session, self._context_url, self._headers)
+        return parse_context(body)
+
     async def whoami(self) -> DeviceInfo:
         """Return the device this token reports for.
 
@@ -183,6 +291,26 @@ class WabenwattClient:
             )
         except (KeyError, TypeError) as err:
             raise CannotConnectError("malformed whoami response") from err
+
+
+async def _get_json(
+    session: aiohttp.ClientSession, url: str, headers: dict[str, str]
+) -> Any:
+    try:
+        async with session.get(
+            url,
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_SECONDS),
+        ) as response:
+            if response.status == 401:
+                raise InvalidTokenError
+            if response.status == 429:
+                raise RateLimitedError
+            if response.status != 200:
+                raise CannotConnectError(f"unexpected status {response.status}")
+            return await response.json(content_type=None)
+    except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+        raise CannotConnectError(str(err) or type(err).__name__) from err
 
 
 async def _read_error(response: aiohttp.ClientResponse) -> tuple[str, str]:
