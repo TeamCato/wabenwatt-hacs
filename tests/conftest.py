@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 from homeassistant.const import CONF_API_TOKEN
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.wabenwatt.api import DeviceInfo
 from custom_components.wabenwatt.config_flow import token_unique_id
@@ -29,8 +29,6 @@ from custom_components.wabenwatt.const import (
     SOURCE_TYPE_PV,
 )
 
-pytest_plugins = "pytest_homeassistant_custom_component"
-
 TOKEN = "plant-token-123"
 PLANT_ID = "5b7e1c3a-1234-4c9d-8e2f-0a1b2c3d4e5f"
 PLANT = DeviceInfo(device_type=SOURCE_TYPE_PV, device_id=PLANT_ID, name="Balkon")
@@ -50,11 +48,6 @@ METER = DeviceInfo(
     name="Hausanschluss",
     site_id=SITE_ID,
 )
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Make the custom_components directory visible to the loader."""
 
 
 @pytest.fixture
