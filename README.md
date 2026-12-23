@@ -152,7 +152,7 @@ Another plant? Add the integration again. Change sensors later via *Configure* o
 ## Development
 
 ```bash
-python -m venv .venv && .venv/bin/pip install -r requirements_test.txt
+python3.14 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
 .venv/bin/pytest
 ```
 
